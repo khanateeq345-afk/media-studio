@@ -374,8 +374,10 @@
       
       if (ratio === '9:16') {
         frame.style.maxWidth = '320px';
+        frame.style.aspectRatio = '9 / 16';
       } else {
         frame.style.maxWidth = '720px';
+        frame.style.aspectRatio = '16 / 9';
       }
     }
 
@@ -416,6 +418,12 @@
       clearWordHighlights();
     }
 
+    function resetTimecode() {
+      msCounter = 0;
+      const timecodeText = document.getElementById('timecode');
+      timecodeText.innerText = '00:00:00:00';
+    }
+
     function clearWordHighlights() {
       const spans = document.querySelectorAll('#prompterScroller span');
       spans.forEach(span => span.classList.remove('highlight'));
@@ -445,6 +453,7 @@
         videoBlock.innerText = "Streaming synthesized high-fidelity preview frames...";
         autoBlock.innerText = "Synchronized to vocal tracking layout pipeline.";
 
+        resetTimecode();
         startScrollLoop();
         startTimecode();
       } else {
@@ -470,6 +479,10 @@
       const scroller = document.getElementById('prompterScroller');
       const speed = parseFloat(document.getElementById('speedSlider').value);
       
+      if (scrollInterval) {
+        clearInterval(scrollInterval);
+      }
+
       // Calculate smooth frame execution delta configurations
       scrollInterval = setInterval(() => {
         currentScrollPos += (speed * 0.45);
@@ -498,11 +511,17 @@
     }
 
     function stopScrollLoop() {
-      clearInterval(scrollInterval);
+      if (scrollInterval) {
+        clearInterval(scrollInterval);
+        scrollInterval = null;
+      }
     }
 
     function startTimecode() {
       const timecodeText = document.getElementById('timecode');
+      if (timecodeInterval) {
+        clearInterval(timecodeInterval);
+      }
       timecodeInterval = setInterval(() => {
         msCounter += 16.666; // Standard 60 FPS millisecond duration increments
         
@@ -518,7 +537,11 @@
     }
 
     function stopTimecode() {
-      clearInterval(timecodeInterval);
+      if (timecodeInterval) {
+        clearInterval(timecodeInterval);
+        timecodeInterval = null;
+      }
+      resetTimecode();
     }
   </script>
 </body>
