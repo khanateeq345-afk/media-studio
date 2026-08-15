@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SLATE — Professional AI Video Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0A0C0E;
+    --panel: #11141A;
+    --panel-2: #171B24;
+    --border: #242A35;
+    --border-focus: #3A4353;
+    --text: #F0F2F5;
+    --text-dim: #878E99;
+    --accent: #FF3B30;      /* Tally Light Red */
+    --accent-dim: #3A1412;
+    --accent-2: #FFD400;    /* Attention Amber */
+    --accent-green: #34C759; /* Active State Green */
+    --radius: 6px;
+    --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  
+  .display { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.04em; }
+  .mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo svg { width: 28px; height: 28px; fill: var(--accent); }
+  .logo-text { display: flex; flex-direction: column; line-height: 1; }
+  .logo-text .title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo-text .sub { font-size: 9px; color: var(--text-dim); letter-spacing: 0.15em; text-transform: uppercase; margin-top: 3px; }
+  
+  .tally { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; font-weight: 500; }
+  .tally-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: #221414; border: 1px solid #441A18;
+    transition: var(--transition);
+  }
+  .tally.live { color: var(--text); }
+  .tally.live .tally-dot {
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.6; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* ---------- Main Grid Layout ---------- */
+  .app-container {
+    display: grid;
+    grid-template-columns: 320px 1fr 340px;
+    height: calc(100vh - 55px);
+  }
+
+  /* ---------- Left Panel: Settings & Assets ---------- */
+  .sidebar-left {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+  .panel-section {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
+  }
+  
+  /* Form Controls */
+  .control-group { margin-bottom: 16px; }
+  .control-group:last-child { margin-bottom: 0; }
+  label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; font-weight: 500; }
+  
+  select, textarea, input[type="text"] {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); padding: 10px 12px; font-size: 13px; transition: var(--transition); font-family: inherit;
+  }
+  select:focus, textarea:focus, input[type="text"]:focus {
+    outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 2px rgba(255,59,48,0.1);
+  }
+  
+  /* Segmented Control Button Row */
+  .segmented-control {
+    display: grid; grid-template-columns: 1fr 1fr; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px;
+  }
+  .segment-btn {
+    background: transparent; border: none; color: var(--text-dim); padding: 8px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: calc(var(--radius) - 2px); transition: var(--transition);
+  }
+  .segment-btn.active { background: var(--border); color: var(--text); }
+
+  /* Timeline & Track Presets */
+  .preset-list { display: flex; flex-direction: column; gap: 8px; }
+  .preset-item {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: var(--transition);
+  }
+  .preset-item:hover { border-color: var(--border-focus); background: var(--border); }
+  .preset-meta { display: flex; flex-direction: column; gap: 2px; }
+  .preset-name { font-size: 13px; font-weight: 500; }
+  .preset-specs { font-size: 11px; color: var(--text-dim); }
+
+  /* ---------- Center Panel: Main Preview & Timeline ---------- */
+  .center-workspace {
+    display: grid; grid-template-rows: 1fr 220px; background: var(--bg); background-image: radial-gradient(var(--border) 1px, transparent 0); background-size: 24px 24px;
+  }
+  
+  /* Stage / Monitor Box */
+  .stage-area {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; position: relative;
+  }
+  .monitor-frame {
+    width: 100%; max-width: 720px; aspect-ratio: 16/9; background: #000; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 20px 40px rgba(0,0,0,0.5); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  }
+  .video-placeholder {
+    display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--text-dim); text-align: center;
+  }
+  .video-placeholder svg { width: 48px; height: 48px; fill: var(--border); }
+  
+  /* Automation Layer Canvas Overlay HUD */
+  .hud-overlay {
+    position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none;
+  }
+  .hud-badge { background: rgba(17,20,26,0.8); backdrop-filter: blur(8px); border: 1px solid var(--border); padding: 4px 8px; border-radius: 4px; font-size: 11px; color: var(--text-dim); }
+  .hud-badge.active { color: var(--accent-green); border-color: rgba(52,199,89,0.3); }
+
+  /* Timeline View Block */
+  .timeline-panel {
+    background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column;
+  }
+  .timeline-toolbar {
+    height: 40px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+  }
+  .timeline-playback { display: flex; align-items: center; gap: 8px; }
+  .btn-icon {
+    background: transparent; border: none; color: var(--text); width: 28px; height: 28px; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: var(--transition);
+  }
+  .btn-icon:hover { background: var(--panel-2); }
+  .btn-icon svg { width: 16px; height: 16px; fill: currentColor; }
+  
+  .timeline-tracks {
+    flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; background: var(--bg);
+  }
+  .track-row {
+    height: 36px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; display: flex; align-items: center; padding: 0 12px; position: relative;
+  }
+  .track-label { width: 80px; font-size: 11px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; border-right: 1px solid var(--border); margin-right: 12px; }
+  .track-block {
+    position: absolute; left: 110px; right: 40px; height: 24px; background: var(--panel-2); border: 1px solid var(--border-focus); border-left: 3px solid var(--accent); border-radius: 3px; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--text-dim);
+  }
+  .track-block.automation { border-left-color: var(--accent-2); background: rgba(255,212,0,0.03); }
+
+  /* ---------- Right Panel: Dynamic Prompt Engine ---------- */
+  .sidebar-right {
+    background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column;
+  }
+  .prompter-container {
+    flex: 1; display: flex; flex-direction: column; padding: 20px; min-height: 0;
+  }
+  .prompter-screen {
+    flex: 1; background: #000; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; overflow-y: hidden; position: relative; margin-top: 10px; display: flex; flex-direction: column;
+  }
+  .prompter-focus-line {
+    position: absolute; top: 40%; left: 0; right: 0; height: 40px; border-top: 1px dashed rgba(255,212,0,0.4); border-bottom: 1px dashed rgba(255,212,0,0.4); background: rgba(255,212,0,0.02); pointer-events: none; z-index: 10;
+  }
+  .prompter-scroller {
+    font-size: 20px; font-weight: 600; line-height: 1.6; color: rgba(255,255,255,0.4); transition: transform 0.1s linear; word-wrap: break-word; text-align: center; padding-top: 40%; padding-bottom: 60%;
+  }
+  .prompter-scroller span.highlight { color: #fff; text-shadow: 0 0 10px rgba(255,255,255,0.5); }
+  
+  /* Primary Action Buttons */
+  .btn-primary {
+    width: 100%; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: var(--transition); box-shadow: 0 4px 12px rgba(255,59,48,0.2); display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:hover { background: #E03126; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+</style>
+</head>
+<body>
+
+  <!-- App Header Component -->
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg>
+      <div class="logo-text">
+        <span class="title display">SLATE</span>
+        <span class="sub">AI Video Workspace</span>
+      </div>
+    </div>
+    <div class="tally" id="tallyStatus">
+      <div class="tally-dot"></div>
+      <span id="tallyLabel">Standby</span>
+    </div>
+  </header>
+
+  <!-- Main View Workspace Layout Grid -->
+  <div class="app-container">
+    
+    <!-- LEFT PANEL: Configuration Engine -->
+    <div class="sidebar-left">
+      <div class="panel-section">
+        <div class="section-title">Generation Rules</div>
+        <div class="control-group">
+          <label>AI Video Model Archetype</label>
+          <select id="modelSelect">
+            <option value="cinematic">Slate-HyperReal v3.2 (Cinematic)</option>
+            <option value="expressive">Slate-Expressive Avatar (Animate)</option>
+            <option value="commercial">Slate-ECom FastRender</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Output Aspect Ratio</label>
+          <div class="segmented-control">
+            <button class="segment-btn active" onclick="setRatio('16:9', this)">16:9 Wide</button>
+            <button class="segment-btn" onclick="setRatio('9:16', this)">9:16 Vertical</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-title">Smart Prompt Builder</div>
+        <div class="control-group">
+          <label>Visual Setting & Aesthetic Style</label>
+          <textarea id="visualStyle" rows="3" placeholder="e.g. Cinematic cyber-punk studio lighting, soft neon rim rays, volumetric depth..."></textarea>
+        </div>
+        <div class="control-group">
+          <label>Voice Synthesis Actor</label>
+          <select id="voiceSelect">
+            <option value="en-male-1">Marcus (Deep Narrative English)</option>
+            <option value="en-female-1">Elena (Corporate Clear Speech)</option>
+            <option value="custom">Clone Custom Audio Profile...</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel-section" style="flex:1;">
+        <div class="section-title">Composition Tracks</div>
+        <div class="preset-list">
+          <div class="preset-item">
+            <div class="preset-meta">
+              <span class="preset-name">Scene Layer 01</span>
+              <span class="preset-specs">AI Synthesized Video Stream</span>
+            </div>
+            <span class="mono" style="color:var(--accent-green);">READY</span>
+          </div>
+          <div class="preset-item">
+            <div class="preset-meta">
+              <span class="preset-name">Voiceover Engine</span>
+              <span class="preset-specs">Dynamic Speech Alignment</span>
+            </div>
+            <span class="mono" style="color:var(--accent-2);">COMPILING</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER PANEL: Real-time Monitor Display Window & NLE Timeline Grid -->
+    <div class="center-workspace">
+      <div class="stage-area">
+        <div class="monitor-frame" id="monitorFrame">
+          <div class="hud-overlay">
+            <div class="hud-badge mono">REC LOCK: OFF</div>
+            <div class="hud-badge mono active" id="hudFps">RENDERER FPS: 60</div>
+          </div>
+          <div class="video-placeholder">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+            <div style="font-size: 14px; font-weight: 500; color: var(--text);">Live Production View Monitor</div>
+            <div style="font-size: 11px; font-weight:400;">Initialize automation runtime script below to stream preview</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-time Linear Multi-track Timeline Panel Component -->
+      <div class="timeline-panel">
+        <div class="timeline-toolbar">
+          <div class="timeline-playback">
+            <button class="btn-icon" id="playBtn" title="Run Workspace Synthesis" onclick="toggleEngine()">
+              <svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <span class="mono" id="timecode" style="color: var(--text-dim); margin-left: 8px;">00:00:00:00</span>
+          </div>
+          <div class="mono" style="color: var(--accent-green); font-size:11px;">ENGINE ONLINE</div>
+        </div>
+        <div class="timeline-tracks">
+          <div class="track-row">
+            <div class="track-label">Video Stream</div>
+            <div class="track-block" id="videoBlock">Generating active scene frames...</div>
+          </div>
+          <div class="track-row">
+            <div class="track-label">Automation</div>
+            <div class="track-block automation" id="autoBlock">Awaiting active teleprompter sync sequence</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Intelligent Teleprompter Automation Engine -->
+    <div class="sidebar-right">
+      <div class="prompter-container">
+        <div class="section-title">Automated Teleprompter Integration</div>
+        
+        <div class="control-group">
+          <label>Spoken Script Content</label>
+          <textarea id="scriptInput" rows="5" placeholder="Type or paste the verbal audio script text here..." oninput="updatePrompterText()">Welcome to SLATE. This application synchronizes absolute video rendering frameworks directly alongside professional teleprompter components for pristine content assembly without delays.</textarea>
+        </div>
+
+        <div class="control-group" style="margin-top: 10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="margin-bottom:0;">Auto-Scroll Velocity Pacing</label>
+            <span class="mono" id="speedValue" style="color: var(--accent-2); font-weight:600;">2.5x</span>
+          </div>
+          <input type="range" id="speedSlider" min="0.5" max="8" step="0.1" value="2.5" style="width:100%; accent-color:var(--accent);" oninput="updateSpeed(this.value)">
+        </div>
+
+        <div class="prompter-screen">
+          <div class="prompter-focus-line"></div>
+          <div class="prompter-scroller" id="prompterScroller">
+            <!-- Dynamically Rendered Word Spans Go Here -->
+          </div>
+        </div>
+
+        <div style="margin-top: 20px;">
+          <button class="btn-primary" id="masterActionBtn" onclick="toggleEngine()">
+            <svg viewBox="0 0 24 24" style="width:18px; height:18px; fill:currentColor;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+            <span id="btnText">Launch Live Run Loop</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Real-time Workspace Coordination Logic Script Engine -->
+  <script>
+    let isRunning = false;
+    let scrollInterval = null;
+    let currentScrollPos = 0;
+    let frameCounter = 0;
+    let timecodeInterval = null;
+    let msCounter = 0;
+
+    // Initialize text rendering engine
+    window.onload = function() {
+      updatePrompterText();
+    }
+
+    function setRatio(ratio, element) {
+      const frame = document.getElementById('monitorFrame');
+      const buttons = element.parentElement.querySelectorAll('.segment-btn');
+      buttons.forEach(btn => btn.classList.remove('active'));
+      element.classList.add('active');
+      
+      if (ratio === '9:16') {
+        frame.style.maxWidth = '320px';
+      } else {
+        frame.style.maxWidth = '720px';
+      }
+    }
+
+    function updatePrompterText() {
+      const input = document.getElementById('scriptInput').value;
+      const scroller = document.getElementById('prompterScroller');
+      
+      if(!input.trim()) {
+        scroller.innerHTML = "<span style='color:var(--text-dim); font-size:14px;'>Awaiting script inputs...</span>";
+        return;
+      }
+
+      // Convert word arrays into semantic nodes for precision focal rendering highlights
+      const words = input.split(/(\s+)/);
+      scroller.innerHTML = words.map(word => {
+        if(word.trim().length > 0) {
+          return `<span>${word}</span>`;
+        }
+        return word;
+      }).join('');
+      
+      resetPrompter();
+    }
+
+    function updateSpeed(val) {
+      document.getElementById('speedValue').innerText = parseFloat(val).toFixed(1) + 'x';
+      if (isRunning) {
+        // Hot-reload runtime loops if variable speed modification triggers on the fly
+        stopScrollLoop();
+        startScrollLoop();
+      }
+    }
+
+    function resetPrompter() {
+      currentScrollPos = 0;
+      const scroller = document.getElementById('prompterScroller');
+      scroller.style.transform = `translateY(0px)`;
+      clearWordHighlights();
+    }
+
+    function clearWordHighlights() {
+      const spans = document.querySelectorAll('#prompterScroller span');
+      spans.forEach(span => span.classList.remove('highlight'));
+    }
+
+    function toggleEngine() {
+      isRunning = !isRunning;
+      const tally = document.getElementById('tallyStatus');
+      const tallyLabel = document.getElementById('tallyLabel');
+      const masterBtn = document.getElementById('masterActionBtn');
+      const btnText = document.getElementById('btnText');
+      const playIcon = document.getElementById('playIcon');
+      const videoBlock = document.getElementById('videoBlock');
+      const autoBlock = document.getElementById('autoBlock');
+
+      if (isRunning) {
+        tally.classList.add('live');
+        tallyLabel.innerText = "Live Running";
+        btnText.innerText = "Halt Stream Runtime";
+        masterBtn.style.background = "var(--panel-2)";
+        masterBtn.style.border = "1px solid var(--accent)";
+        masterBtn.style.color = "var(--accent)";
+        playIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`; // Pause vector
+        
+        videoBlock.style.background = "rgba(52,199,89,0.15)";
+        videoBlock.style.borderLeftColor = "var(--accent-green)";
+        videoBlock.innerText = "Streaming synthesized high-fidelity preview frames...";
+        autoBlock.innerText = "Synchronized to vocal tracking layout pipeline.";
+
+        startScrollLoop();
+        startTimecode();
+      } else {
+        tally.classList.remove('live');
+        tallyLabel.innerText = "Standby";
+        btnText.innerText = "Launch Live Run Loop";
+        masterBtn.style.background = "var(--accent)";
+        masterBtn.style.border = "none";
+        masterBtn.style.color = "#fff";
+        playIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`; // Play vector
+        
+        videoBlock.style.background = "var(--panel-2)";
+        videoBlock.style.borderLeftColor = "var(--accent)";
+        videoBlock.innerText = "Pipeline processing paused.";
+        autoBlock.innerText = "Awaiting active teleprompter sync sequence.";
+
+        stopScrollLoop();
+        stopTimecode();
+      }
+    }
+
+    function startScrollLoop() {
+      const scroller = document.getElementById('prompterScroller');
+      const speed = parseFloat(document.getElementById('speedSlider').value);
+      
+      // Calculate smooth frame execution delta configurations
+      scrollInterval = setInterval(() => {
+        currentScrollPos += (speed * 0.45);
+        scroller.style.transform = `translateY(-${currentScrollPos}px)`;
+        
+        // Advanced Focus Tracking: Highlight the word matching the center focus bounding box area
+        const spans = scroller.querySelectorAll('span');
+        const containerRect = scroller.parentElement.getBoundingClientRect();
+        const focusY = containerRect.top + (containerRect.height * 0.4);
+
+        spans.forEach(span => {
+          const rect = span.getBoundingClientRect();
+          if (rect.top <= focusY && rect.bottom >= focusY) {
+            span.classList.add('highlight');
+          } else {
+            span.classList.remove('highlight');
+          }
+        });
+
+        // Loop execution boundary condition checks
+        if (currentScrollPos > scroller.scrollHeight) {
+          toggleEngine(); // Graceful layout loop reset
+          resetPrompter();
+        }
+      }, 1000 / 60);
+    }
+
+    function stopScrollLoop() {
+      clearInterval(scrollInterval);
+    }
+
+    function startTimecode() {
+      const timecodeText = document.getElementById('timecode');
+      timecodeInterval = setInterval(() => {
+        msCounter += 16.666; // Standard 60 FPS millisecond duration increments
+        
+        let totalSecs = Math.floor(msCounter / 1000);
+        let hours = Math.floor(totalSecs / 3600);
+        let mins = Math.floor((totalSecs % 3600) / 60);
+        let secs = totalSecs % 60;
+        let frames = Math.floor((msCounter % 1000) / (1000 / 60));
+
+        let pad = (num) => String(num).padStart(2, '0');
+        timecodeText.innerText = `${pad(hours)}:${pad(mins)}:${pad(secs)}:${pad(frames)}`;
+      }, 1000 / 60);
+    }
+
+    function stopTimecode() {
+      clearInterval(timecodeInterval);
+    }
+  </script>
+</body>
+</html>
